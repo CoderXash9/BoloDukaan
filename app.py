@@ -1,0 +1,178 @@
+from flask import Flask, render_template, request, jsonify
+import sqlite3
+import os
+
+app = Flask(__name__)
+
+DB_PATH = os.path.join("data", "bolodukaan.db")
+
+
+def get_db():
+    os.makedirs("data", exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    with get_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS customers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                phone TEXT DEFAULT '',
+                balance REAL NOT NULL DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_id INTEGER NOT NULL,
+                type TEXT NOT NULL,
+                amount REAL NOT NULL,
+                note TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(customer_id) REFERENCES customers(id)
+            )
+        """)
+
+
+@app.route("/")
+def home():
+    return render_template("index.html")
+
+
+@app.route("/api/health")
+def health():
+    return jsonify({"status": "ok", "app": "BoloDukaan"})
+
+
+@app.route("/api/summary")
+def summary():
+    with get_db() as conn:
+        result = conn.execute("""
+            SELECT COUNT(*) AS total_customers,
+                   COALESCE(SUM(balance), 0) AS total_udhaar
+            FROM customers
+        """).fetchone()
+
+    return jsonify(dict(result))
+
+
+@app.route("/api/customers", methods=["GET"])
+def get_customers():
+    with get_db() as conn:
+        rows = conn.execute("SELECT * FROM customers ORDER BY name").fetchall()
+
+    return jsonify([dict(row) for row in rows])
+
+
+@app.route("/api/customers", methods=["POST"])
+def add_customer():
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()
+    phone = str(data.get("phone", "")).strip()
+
+    if not name:
+        return jsonify({"error": "Customer name is required"}), 400
+
+    try:
+        with get_db() as conn:
+            cursor = conn.execute(
+                "INSERT INTO customers (name, phone) VALUES (?, ?)", (name, phone)
+            )
+            customer_id = cursor.lastrowid
+
+        return (
+            jsonify({"message": "Customer added successfully", "id": customer_id}),
+            201,
+        )
+
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "Customer already exists"}), 409
+
+
+def record_transaction(data, transaction_type):
+    data = data or {}
+    name = str(data.get("name", "")).strip()
+
+    try:
+        amount = float(data.get("amount", 0))
+    except (ValueError, TypeError):
+        return jsonify({"error": "Invalid amount"}), 400
+
+    if not name or not 0 < amount <= 10000000:
+        return jsonify({"error": "Enter a valid name and amount"}), 400
+
+    with get_db() as conn:
+        customer = conn.execute(
+            "SELECT * FROM customers WHERE name = ? COLLATE NOCASE", (name,)
+        ).fetchone()
+
+        if customer is None:
+            return jsonify({"error": "Customer not found"}), 404
+
+        if transaction_type == "repayment" and amount > customer["balance"]:
+            return jsonify({"error": "Repayment exceeds outstanding balance"}), 400
+
+        change = amount if transaction_type == "udhaar" else -amount
+
+        conn.execute(
+            "UPDATE customers SET balance = balance + ? WHERE id = ?",
+            (change, customer["id"]),
+        )
+
+        conn.execute(
+            """
+            INSERT INTO transactions
+            (customer_id, type, amount, note)
+            VALUES (?, ?, ?, ?)
+        """,
+            (
+                customer["id"],
+                transaction_type,
+                amount,
+                str(data.get("note", "")).strip(),
+            ),
+        )
+
+    return jsonify(
+        {
+            "message": "Transaction recorded successfully",
+            "customer": name,
+            "amount": amount,
+            "type": transaction_type,
+        }
+    )
+
+
+@app.route("/api/udhaar", methods=["POST"])
+def add_udhaar():
+    return record_transaction(request.get_json(silent=True), "udhaar")
+
+
+@app.route("/api/repayment", methods=["POST"])
+def add_repayment():
+    return record_transaction(request.get_json(silent=True), "repayment")
+
+
+@app.route("/api/transactions")
+def get_transactions():
+    with get_db() as conn:
+        rows = conn.execute("""
+            SELECT t.*, c.name AS customer_name
+            FROM transactions t
+            JOIN customers c ON c.id = t.customer_id
+            ORDER BY t.created_at DESC, t.id DESC
+            LIMIT 100
+        """).fetchall()
+
+    return jsonify([dict(row) for row in rows])
+
+
+init_db()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=3000, debug=False)
