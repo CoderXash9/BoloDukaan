@@ -365,22 +365,27 @@ function parseCommand(text, customers) {
         .replace(/\s+/g, " ")
         .trim();
 
-    const aliases = {
-        "ramesh": ["रमेश"],
-        "suresh": ["सुरेश"],
-        "mukesh": ["मुकेश"],
-        "rajesh": ["राजेश"]
-    };
-
     const customer = [...customers]
-        .sort((a, b) => b.name.length - a.name.length)
+        .sort((a, b) => {
+            const aLength = Math.max(
+                (a.name || "").length,
+                (a.voice_name || "").length
+            );
+            const bLength = Math.max(
+                (b.name || "").length,
+                (b.voice_name || "").length
+            );
+            return bLength - aLength;
+        })
         .find(c => {
             const names = [
-                c.name.toLowerCase(),
-                ...(aliases[c.name.toLowerCase()] || [])
-            ];
+                c.name,
+                c.voice_name
+            ].filter(Boolean);
 
-            return names.some(name => normalized.includes(name));
+            return names.some(name =>
+                normalized.includes(name.toLowerCase())
+            );
         });
 
     if (!customer) {
