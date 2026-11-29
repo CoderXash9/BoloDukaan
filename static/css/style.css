@@ -631,3 +631,28 @@ footer {
         grid-template-columns: 1fr;
     }
 }
+
+.customer-row {
+    gap: 12px;
+}
+
+.customer-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.delete-customer-btn {
+    border: 1px solid #fecaca;
+    background: #fff1f2;
+    color: #dc2626;
+    border-radius: 8px;
+    padding: 7px 10px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.delete-customer-btn:hover {
+    background: #fee2e2;
+}

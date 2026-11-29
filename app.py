@@ -11,6 +11,7 @@ def get_db():
     os.makedirs("data", exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
@@ -38,6 +39,18 @@ def init_db():
             )
         """)
 
+        # Safe migration for existing databases
+        columns = [
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(customers)").fetchall()
+        ]
+
+        if "voice_name" not in columns:
+            conn.execute("""
+                ALTER TABLE customers
+                ADD COLUMN voice_name TEXT DEFAULT ''
+            """)
+
 
 @app.route("/")
 def home():
@@ -64,7 +77,9 @@ def summary():
 @app.route("/api/customers", methods=["GET"])
 def get_customers():
     with get_db() as conn:
-        rows = conn.execute("SELECT * FROM customers ORDER BY name").fetchall()
+        rows = conn.execute("""
+            SELECT * FROM customers ORDER BY name
+        """).fetchall()
 
     return jsonify([dict(row) for row in rows])
 
@@ -72,8 +87,10 @@ def get_customers():
 @app.route("/api/customers", methods=["POST"])
 def add_customer():
     data = request.get_json(silent=True) or {}
+
     name = str(data.get("name", "")).strip()
     phone = str(data.get("phone", "")).strip()
+    voice_name = str(data.get("voice_name", "")).strip()
 
     if not name:
         return jsonify({"error": "Customer name is required"}), 400
@@ -81,8 +98,13 @@ def add_customer():
     try:
         with get_db() as conn:
             cursor = conn.execute(
-                "INSERT INTO customers (name, phone) VALUES (?, ?)", (name, phone)
+                """
+                INSERT INTO customers (name, phone, voice_name)
+                VALUES (?, ?, ?)
+            """,
+                (name, phone, voice_name),
             )
+
             customer_id = cursor.lastrowid
 
         return (
@@ -92,6 +114,52 @@ def add_customer():
 
     except sqlite3.IntegrityError:
         return jsonify({"error": "Customer already exists"}), 409
+
+
+@app.route("/api/customers/<int:customer_id>", methods=["DELETE"])
+def delete_customer(customer_id):
+    with get_db() as conn:
+        customer = conn.execute(
+            """
+            SELECT * FROM customers WHERE id = ?
+        """,
+            (customer_id,),
+        ).fetchone()
+
+        if customer is None:
+            return jsonify({"error": "Customer not found"}), 404
+
+        has_transactions = conn.execute(
+            """
+            SELECT 1 FROM transactions
+            WHERE customer_id = ?
+            LIMIT 1
+        """,
+            (customer_id,),
+        ).fetchone()
+
+        if has_transactions or customer["balance"] != 0:
+            return (
+                jsonify(
+                    {
+                        "error": (
+                            "This customer has transaction history or "
+                            "outstanding balance. Deletion is blocked "
+                            "to protect financial records."
+                        )
+                    }
+                ),
+                409,
+            )
+
+        conn.execute(
+            """
+            DELETE FROM customers WHERE id = ?
+        """,
+            (customer_id,),
+        )
+
+    return jsonify({"message": "Customer deleted successfully"})
 
 
 def record_transaction(data, transaction_type):
@@ -108,7 +176,11 @@ def record_transaction(data, transaction_type):
 
     with get_db() as conn:
         customer = conn.execute(
-            "SELECT * FROM customers WHERE name = ? COLLATE NOCASE", (name,)
+            """
+            SELECT * FROM customers
+            WHERE name = ? COLLATE NOCASE
+        """,
+            (name,),
         ).fetchone()
 
         if customer is None:
@@ -120,7 +192,11 @@ def record_transaction(data, transaction_type):
         change = amount if transaction_type == "udhaar" else -amount
 
         conn.execute(
-            "UPDATE customers SET balance = balance + ? WHERE id = ?",
+            """
+            UPDATE customers
+            SET balance = balance + ?
+            WHERE id = ?
+        """,
             (change, customer["id"]),
         )
 
@@ -173,6 +249,7 @@ def get_transactions():
 
 
 init_db()
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=3000, debug=False)
