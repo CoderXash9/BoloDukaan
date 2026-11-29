@@ -1,0 +1,150 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BoloDukaan | Smart Business Assistant</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">बो</div>
+            <div><h2>BoloDukaan</h2><span>SMART BUSINESS</span></div>
+        </div>
+
+        <div class="shop-profile">
+            <div class="shop-avatar">🏪</div>
+            <div><strong>My Kirana Store</strong><small>Business dashboard</small></div>
+        </div>
+
+        <nav>
+            <span class="nav-label">MENU</span>
+            <a class="nav-item active" href="#dashboard">▦ <span>Dashboard</span></a>
+            <a class="nav-item" href="#customers">♙ <span>Customers</span></a>
+            <a class="nav-item" href="#transactions">↔ <span>Transactions</span></a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="language-card">
+                <span>🌐 Language</span>
+                <select id="language">
+                    <option value="hi-IN">हिन्दी</option>
+                    <option value="en-IN">English</option>
+                </select>
+            </div>
+            <div class="sidebar-footer">Made for Bharat 🇮🇳</div>
+        </div>
+    </aside>
+
+    <main class="main-content" id="dashboard">
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">SUNDAY, 29 NOVEMBER 2026</span>
+                <h1>Namaste! 🙏</h1>
+                <p>Let's take care of your business today.</p>
+            </div>
+            <div class="topbar-right">
+                <span class="live-dot"></span> System operational
+                <div class="profile-circle">A</div>
+            </div>
+        </header>
+
+        <section class="welcome-banner">
+            <div>
+                <span class="banner-tag">YOUR BUSINESS, ONE CONVERSATION AWAY</span>
+                <h2>Speak less. Manage more.</h2>
+                <p>Record udhaar, track payments and manage customers using your voice.</p>
+                <button class="banner-button" onclick="startVoice()">🎙️ Talk to BoloDukaan</button>
+            </div>
+            <div class="banner-art">🛍️</div>
+        </section>
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-top"><span>Total Customers</span><span class="stat-icon blue">♙</span></div>
+                <h2 id="totalCustomers">0</h2>
+                <small>Registered customers</small>
+            </div>
+            <div class="stat-card">
+                <div class="stat-top"><span>Total Udhaar</span><span class="stat-icon orange">₹</span></div>
+                <h2 id="totalUdhaar">₹0</h2>
+                <small>Outstanding payments</small>
+            </div>
+            <div class="stat-card">
+                <div class="stat-top"><span>Transactions</span><span class="stat-icon green">↔</span></div>
+                <h2 id="totalTransactions">0</h2>
+                <small>Recorded entries</small>
+            </div>
+        </section>
+
+        <section class="content-grid">
+            <div class="panel voice-panel">
+                <div class="panel-heading">
+                    <div><span class="eyebrow">VOICE ASSISTANT</span><h2>Talk to BoloDukaan</h2></div>
+                    <span class="online-label">● READY</span>
+                </div>
+                <p class="panel-description">Speak naturally in Hindi or English. I'll help manage your ledger.</p>
+                <div class="mic-area">
+                    <button class="mic-button" id="micButton" onclick="startVoice()">🎙️</button>
+                    <span id="voiceStatus">Tap the microphone to speak</span>
+                </div>
+                <div class="voice-result" id="voiceResult">
+                    <span>YOUR COMMAND</span>
+                    <p id="recognizedText">Your recognized speech will appear here.</p>
+                </div>
+                <div class="quick-commands">
+                    <span>TRY SAYING</span>
+                    <button onclick="useExample('Ramesh ko 500 rupaye udhaar diya')">+ Add udhaar</button>
+                    <button onclick="useExample('Ramesh ka kitna udhaar hai')">? Check balance</button>
+                    <button onclick="useExample('Ramesh ne 200 rupaye wapas kiye')">↗ Record repayment</button>
+                </div>
+            </div>
+
+            <div class="panel action-panel">
+                <div class="panel-heading"><div><span class="eyebrow">QUICK ACTIONS</span><h2>Manage your ledger</h2></div></div>
+
+                <form id="customerForm" class="form-block">
+                    <h3>＋ Add customer</h3>
+                    <input id="customerName" placeholder="Customer name" required>
+                    <input id="customerPhone" placeholder="Phone number (optional)">
+                    <button type="submit" class="primary-button">Add customer</button>
+                </form>
+
+                <div class="form-block">
+                    <h3>₹ Record transaction</h3>
+                    <select id="transactionCustomer"><option value="">Select customer</option></select>
+                    <input id="transactionAmount" type="number" min="0.01" step="0.01" placeholder="Amount in ₹">
+                    <select id="transactionType">
+                        <option value="udhaar">Add udhaar (credit)</option>
+                        <option value="repayment">Record repayment</option>
+                    </select>
+                    <button class="primary-button" onclick="manualTransaction()">Save transaction</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="content-grid lower-grid">
+            <div class="panel" id="customers">
+                <div class="panel-heading"><div><span class="eyebrow">CUSTOMER DIRECTORY</span><h2>Your customers</h2></div><span class="count-pill" id="customerCount">0 customers</span></div>
+                <div id="customerList" class="customer-list"><p class="empty-state">No customers yet. Add your first customer!</p></div>
+            </div>
+
+            <div class="panel" id="transactions">
+                <div class="panel-heading"><div><span class="eyebrow">RECENT ACTIVITY</span><h2>Transaction history</h2></div></div>
+                <div id="transactionList" class="transaction-list"><p class="empty-state">No transactions recorded yet.</p></div>
+            </div>
+        </section>
+
+        <footer>© 2026 BoloDukaan · Built with ❤️ for Bharat</footer>
+    </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
