@@ -131,15 +131,48 @@ function renderCustomers(customers) {
                 <div class="customer-name">
                     ${escapeHTML(customer.name)}
                 </div>
+
                 <div class="customer-sub">
                     ${escapeHTML(customer.phone || "No phone number")}
                 </div>
             </div>
-            <div class="customer-balance">
-                ${money(customer.balance)}
+
+            <div class="customer-actions">
+                <div class="customer-balance">
+                    ${money(customer.balance)}
+                </div>
+
+                <button
+                    class="delete-customer-btn"
+                    onclick="deleteCustomer(${customer.id}, '${escapeHTML(customer.name).replace(/'/g, '&#39;')}')"
+                    title="Delete customer"
+                >
+                    Delete
+                </button>
             </div>
         </div>
     `).join("");
+}
+
+async function deleteCustomer(id, name) {
+    const confirmed = confirm(
+        `Are you sure you want to delete ${name}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await api(`/customers/${id}`, {
+            method: "DELETE"
+        });
+
+        toast(`${name} deleted successfully!`);
+
+        await loadDashboard();
+
+    } catch (error) {
+        toast(error.message);
+    }
 }
 
 function updateCustomerSelect(customers) {
@@ -174,6 +207,7 @@ $("customerForm")?.addEventListener(
 
         const name = $("customerName").value.trim();
         const phone = $("customerPhone").value.trim();
+        const voice_name = $("customerVoiceName").value.trim();
 
         if (!name) {
             toast("Please enter a customer name.");
@@ -185,7 +219,8 @@ $("customerForm")?.addEventListener(
                 method: "POST",
                 body: JSON.stringify({
                     name,
-                    phone
+                    phone,
+                    voice_name
                 })
             });
 
