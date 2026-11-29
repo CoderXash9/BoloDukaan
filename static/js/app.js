@@ -343,6 +343,7 @@ function speak(text) {
 // 8. DYNAMIC VOICE COMMAND PARSER
 // ============================================
 
+
 function parseCommand(text, customers) {
 
     const normalized = text
@@ -351,42 +352,74 @@ function parseCommand(text, customers) {
         .replace(/\s+/g, " ")
         .trim();
 
-    // Find registered customer dynamically
+    // Hindi number words
+    const hindiNumbers = {
+        "एक": 1,
+        "दो": 2,
+        "तीन": 3,
+        "चार": 4,
+        "पांच": 5,
+        "पाँच": 5,
+        "छह": 6,
+        "सात": 7,
+        "आठ": 8,
+        "नौ": 9,
+        "दस": 10,
+        "सौ": 100,
+        "हजार": 1000,
+        "हज़ार": 1000
+    };
+
+    // Match customer names in English or Hindi
+    const aliases = {
+        "ramesh": ["रमेश"],
+        "suresh": ["सुरेश"],
+        "mukesh": ["मुकेश"],
+        "rajesh": ["राजेश"]
+    };
 
     const customer = [...customers]
         .sort((a, b) => b.name.length - a.name.length)
-        .find(c =>
-            normalized.includes(c.name.toLowerCase())
-        );
+        .find(c => {
+            const names = [
+                c.name.toLowerCase(),
+                ...(aliases[c.name.toLowerCase()] || [])
+            ];
+
+            return names.some(name => normalized.includes(name));
+        });
 
     if (!customer) {
-        return {
-            action: "unknown"
-        };
+        return { action: "unknown" };
     }
 
-    // Extract amount
+    // Extract numeric amount
+    const amountMatch = normalized.match(
+        /[0-9०-९]+(?:\.[0-9०-९]+)?/
+    );
 
-    const amountMatch =
-        normalized.match(/\b\d+(?:\.\d+)?\b/);
+    let amount = null;
 
-    const amount = amountMatch
-        ? Number(amountMatch[0])
-        : null;
+    if (amountMatch) {
+        const englishDigits = amountMatch[0].replace(
+            /[०-९]/g,
+            digit => "०१२३४५६७८९".indexOf(digit)
+        );
 
-    // Intent detection
+        amount = Number(englishDigits);
+    }
 
+    // Intent detection: Hindi + Hinglish + English
     const balanceWords =
-        /kitna|kitne|baaki|balance|pending|owed|कितना|बाकी|बकाया/i;
+        /kitna|kitne|baaki|balance|pending|owed|कितना|कितने|बाकी|बकाया|कुल उधार/i;
 
     const repaymentWords =
-        /wapas|jama|mila|mile|diye|received|repayment|paid|returned|लौट|जमा|वापस/i;
+        /wapas|jama|mila|mile|diye|received|repayment|paid|returned|लौट|जमा|वापस|मिले|दिए|चुका/i;
 
     const creditWords =
-        /udhaar|उधार|credit|diya|liye|add|borrowed/i;
+        /udhaar|udhar|उधार|क्रेडिट|credit|diya|liye|add|borrowed|दो|दिया/i;
 
     if (balanceWords.test(normalized)) {
-
         return {
             action: "balance",
             name: customer.name
@@ -394,7 +427,6 @@ function parseCommand(text, customers) {
     }
 
     if (repaymentWords.test(normalized) && amount > 0) {
-
         return {
             action: "repayment",
             name: customer.name,
@@ -403,7 +435,6 @@ function parseCommand(text, customers) {
     }
 
     if (creditWords.test(normalized) && amount > 0) {
-
         return {
             action: "udhaar",
             name: customer.name,
@@ -411,14 +442,9 @@ function parseCommand(text, customers) {
         };
     }
 
-    return {
-        action: "unknown"
-    };
+    return { action: "unknown" };
 }
 
-// ============================================
-// 9. PROCESS VOICE COMMAND
-// ============================================
 
 async function processCommand(text) {
 
@@ -562,12 +588,16 @@ function startVoice() {
         processCommand(text);
     };
 
-    recognition.onerror = event => {
+    recognition.onerror = (event) => {
+        console.error("Speech recognition error:", event.error);
 
-        $("voiceStatus").textContent =
-            "Couldn't hear you. Try again.";
-
-        toast("Voice error: " + event.error);
+        if (event.error === "network") {
+            showToast(
+                "Voice recognition is unavailable in this browser. Please use Chrome or type your command."
+            );
+        } else {
+            showToast(`Voice error: ${event.error}`);
+        }
     };
 
     recognition.onend = () => {
