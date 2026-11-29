@@ -64,9 +64,7 @@ async function api(path, options = {}) {
     const data = await response.json();
 
     if (!response.ok) {
-        throw new Error(
-            data.error || "Something went wrong"
-        );
+        throw new Error(data.error || "Something went wrong");
     }
 
     return data;
@@ -85,8 +83,6 @@ async function loadDashboard() {
                 api("/transactions")
             ]);
 
-        // Update statistics
-
         $("totalCustomers").textContent =
             summary.total_customers;
 
@@ -100,8 +96,6 @@ async function loadDashboard() {
             $("customerCount").textContent =
                 `${customers.length} customers`;
         }
-
-        // Update sections
 
         renderCustomers(customers);
         renderTransactions(transactions);
@@ -137,12 +131,10 @@ function renderCustomers(customers) {
                 <div class="customer-name">
                     ${escapeHTML(customer.name)}
                 </div>
-
                 <div class="customer-sub">
                     ${escapeHTML(customer.phone || "No phone number")}
                 </div>
             </div>
-
             <div class="customer-balance">
                 ${money(customer.balance)}
             </div>
@@ -191,7 +183,6 @@ $("customerForm")?.addEventListener(
         try {
             await api("/customers", {
                 method: "POST",
-
                 body: JSON.stringify({
                     name,
                     phone
@@ -232,17 +223,14 @@ function renderTransactions(transactions) {
         .slice(0, 8)
         .map(item => {
 
-            const repayment =
-                item.type === "repayment";
+            const repayment = item.type === "repayment";
 
             return `
                 <div class="transaction-row">
-
                     <div>
                         <div class="customer-name">
                             ${escapeHTML(item.customer_name)}
                         </div>
-
                         <div class="transaction-sub">
                             ${repayment
                     ? "Repayment received"
@@ -253,12 +241,9 @@ function renderTransactions(transactions) {
 
                     <div class="transaction-amount
                         ${repayment ? "repayment" : "credit"}">
-
                         ${repayment ? "+" : "−"}
                         ${money(item.amount)}
-
                     </div>
-
                 </div>
             `;
         }).join("");
@@ -269,11 +254,11 @@ function renderTransactions(transactions) {
 // ============================================
 
 async function manualTransaction() {
-
     const name = $("transactionCustomer").value;
 
-    const amount =
-        Number($("transactionAmount").value);
+    const amount = Number(
+        $("transactionAmount").value
+    );
 
     const type = $("transactionType").value;
 
@@ -282,25 +267,21 @@ async function manualTransaction() {
         return;
     }
 
-    const action =
-        type === "udhaar"
-            ? "add udhaar to"
-            : "record repayment for";
+    const action = type === "udhaar"
+        ? "add udhaar to"
+        : "record repayment for";
 
-    if (!confirm(
-        `Confirm ₹${amount} ${action} ${name}?`
-    )) return;
+    if (!confirm(`Confirm ₹${amount} ${action} ${name}?`)) {
+        return;
+    }
 
     try {
-
-        const endpoint =
-            type === "udhaar"
-                ? "/udhaar"
-                : "/repayment";
+        const endpoint = type === "udhaar"
+            ? "/udhaar"
+            : "/repayment";
 
         await api(endpoint, {
             method: "POST",
-
             body: JSON.stringify({
                 name,
                 amount
@@ -323,7 +304,6 @@ async function manualTransaction() {
 // ============================================
 
 function speak(text) {
-
     if (!("speechSynthesis" in window)) {
         return;
     }
@@ -343,34 +323,13 @@ function speak(text) {
 // 8. DYNAMIC VOICE COMMAND PARSER
 // ============================================
 
-
 function parseCommand(text, customers) {
-
     const normalized = text
         .toLowerCase()
         .replace(/[₹,]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
 
-    // Hindi number words
-    const hindiNumbers = {
-        "एक": 1,
-        "दो": 2,
-        "तीन": 3,
-        "चार": 4,
-        "पांच": 5,
-        "पाँच": 5,
-        "छह": 6,
-        "सात": 7,
-        "आठ": 8,
-        "नौ": 9,
-        "दस": 10,
-        "सौ": 100,
-        "हजार": 1000,
-        "हज़ार": 1000
-    };
-
-    // Match customer names in English or Hindi
     const aliases = {
         "ramesh": ["रमेश"],
         "suresh": ["सुरेश"],
@@ -393,7 +352,6 @@ function parseCommand(text, customers) {
         return { action: "unknown" };
     }
 
-    // Extract numeric amount
     const amountMatch = normalized.match(
         /[0-9०-९]+(?:\.[0-9०-९]+)?/
     );
@@ -409,7 +367,6 @@ function parseCommand(text, customers) {
         amount = Number(englishDigits);
     }
 
-    // Intent detection: Hindi + Hinglish + English
     const balanceWords =
         /kitna|kitne|baaki|balance|pending|owed|कितना|कितने|बाकी|बकाया|कुल उधार/i;
 
@@ -445,37 +402,34 @@ function parseCommand(text, customers) {
     return { action: "unknown" };
 }
 
+// ============================================
+// 9. PROCESS VOICE COMMAND
+// ============================================
 
 async function processCommand(text) {
-
     $("recognizedText").textContent = text;
 
     try {
-
-        // Fetch latest customers
-
         const customers = await api("/customers");
 
-        const command =
-            parseCommand(text, customers);
+        const command = parseCommand(text, customers);
 
         if (command.action === "unknown") {
-
             toast("Sorry, I couldn't understand that command.");
-
             speak("Sorry, please repeat your command.");
-
             return;
         }
 
-        // Check outstanding balance
-
         if (command.action === "balance") {
-
             const customer = customers.find(
                 c => c.name.toLowerCase() ===
                     command.name.toLowerCase()
             );
+
+            if (!customer) {
+                toast("Customer not found.");
+                return;
+            }
 
             const message =
                 `${customer.name} ka outstanding balance ${money(customer.balance)} hai.`;
@@ -486,12 +440,9 @@ async function processCommand(text) {
             return;
         }
 
-        // Confirm transaction
-
-        const actionLabel =
-            command.action === "udhaar"
-                ? "add udhaar to"
-                : "record repayment for";
+        const actionLabel = command.action === "udhaar"
+            ? "add udhaar to"
+            : "record repayment for";
 
         const confirmed = confirm(
             `Confirm ₹${command.amount} ${actionLabel} ${command.name}?`
@@ -502,22 +453,16 @@ async function processCommand(text) {
             return;
         }
 
-        // Save transaction
-
-        const endpoint =
-            command.action === "udhaar"
-                ? "/udhaar"
-                : "/repayment";
+        const endpoint = command.action === "udhaar"
+            ? "/udhaar"
+            : "/repayment";
 
         await api(endpoint, {
-
             method: "POST",
-
             body: JSON.stringify({
                 name: command.name,
                 amount: command.amount
             })
-
         });
 
         const message =
@@ -529,7 +474,6 @@ async function processCommand(text) {
         await loadDashboard();
 
     } catch (error) {
-
         console.error("Voice processing error:", error);
 
         toast(error.message);
@@ -542,35 +486,25 @@ async function processCommand(text) {
 // ============================================
 
 function startVoice() {
-
     const SpeechRecognition =
         window.SpeechRecognition ||
         window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-
-        toast(
-            "Speech recognition is not supported. Try Google Chrome."
-        );
-
+        toast("Speech recognition is not supported. Try Google Chrome.");
         return;
     }
 
     const recognition = new SpeechRecognition();
 
-    recognition.lang =
-        $("language")?.value || "hi-IN";
-
+    recognition.lang = $("language")?.value || "hi-IN";
     recognition.continuous = false;
-
     recognition.interimResults = false;
-
     recognition.maxAlternatives = 1;
 
     const button = $("micButton");
 
     recognition.onstart = () => {
-
         button?.classList.add("listening");
 
         $("voiceStatus").textContent =
@@ -578,9 +512,7 @@ function startVoice() {
     };
 
     recognition.onresult = event => {
-
-        const text =
-            event.results[0][0].transcript;
+        const text = event.results[0][0].transcript;
 
         $("voiceStatus").textContent =
             "Processing your command...";
@@ -588,20 +520,18 @@ function startVoice() {
         processCommand(text);
     };
 
+    // UPDATED ERROR HANDLER
     recognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
 
         if (event.error === "network") {
-            showToast(
-                "Voice recognition is unavailable in this browser. Please use Chrome or type your command."
-            );
+            toast("Voice unavailable. Please check your connection.");
         } else {
-            showToast(`Voice error: ${event.error}`);
+            toast(`Voice error: ${event.error}`);
         }
     };
 
     recognition.onend = () => {
-
         button?.classList.remove("listening");
 
         $("voiceStatus").textContent =
@@ -620,7 +550,6 @@ function startVoice() {
 // ============================================
 
 function useExample(text) {
-
     if ($("recognizedText")) {
         $("recognizedText").textContent = text;
     }
@@ -633,9 +562,7 @@ function useExample(text) {
 // ============================================
 
 document.addEventListener("DOMContentLoaded", () => {
-
     console.log("BoloDukaan initialized successfully!");
 
     loadDashboard();
-
 });
