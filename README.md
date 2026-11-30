@@ -22,6 +22,10 @@
 
 ---
 
+<p align="center">
+  <img src="images/dashboard.png" width="900" alt="BoloDukaan Dashboard"/>
+</p>
+
 ## 🌟 Overview
 
 **BoloDukaan** is a voice-first digital assistant designed for local shopkeepers and small businesses.
