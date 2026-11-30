@@ -7,16 +7,22 @@ app = Flask(__name__)
 DB_PATH = os.path.join("data", "bolodukaan.db")
 
 
+# ---------------- DATABASE ----------------
+
+
 def get_db():
     os.makedirs("data", exist_ok=True)
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+
     return conn
 
 
 def init_db():
     with get_db() as conn:
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS customers (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,7 +45,7 @@ def init_db():
             )
         """)
 
-        # Safe migration for existing databases
+        # Migration: add voice_name to existing databases
         columns = [
             row["name"]
             for row in conn.execute("PRAGMA table_info(customers)").fetchall()
@@ -52,6 +58,9 @@ def init_db():
             """)
 
 
+# ---------------- HOME ----------------
+
+
 @app.route("/")
 def home():
     return render_template("index.html")
@@ -60,6 +69,9 @@ def home():
 @app.route("/api/health")
 def health():
     return jsonify({"status": "ok", "app": "BoloDukaan"})
+
+
+# ---------------- SUMMARY ----------------
 
 
 @app.route("/api/summary")
@@ -74,11 +86,15 @@ def summary():
     return jsonify(dict(result))
 
 
+# ---------------- CUSTOMERS ----------------
+
+
 @app.route("/api/customers", methods=["GET"])
 def get_customers():
     with get_db() as conn:
         rows = conn.execute("""
-            SELECT * FROM customers ORDER BY name
+            SELECT * FROM customers
+            ORDER BY name
         """).fetchall()
 
     return jsonify([dict(row) for row in rows])
@@ -116,12 +132,18 @@ def add_customer():
         return jsonify({"error": "Customer already exists"}), 409
 
 
-@app.route("/api/customers/<int:customer_id>", methods=["DELETE"])
-def delete_customer(customer_id):
+# UPDATE CUSTOMER VOICE NAME
+@app.route("/api/customers/<int:customer_id>", methods=["PATCH"])
+def update_customer(customer_id):
+    data = request.get_json(silent=True) or {}
+
+    voice_name = str(data.get("voice_name", "")).strip()
+
     with get_db() as conn:
         customer = conn.execute(
             """
-            SELECT * FROM customers WHERE id = ?
+            SELECT id FROM customers
+            WHERE id = ?
         """,
             (customer_id,),
         ).fetchone()
@@ -129,32 +151,59 @@ def delete_customer(customer_id):
         if customer is None:
             return jsonify({"error": "Customer not found"}), 404
 
-        has_transactions = conn.execute(
+        conn.execute(
             """
-            SELECT 1 FROM transactions
-            WHERE customer_id = ?
-            LIMIT 1
+            UPDATE customers
+            SET voice_name = ?
+            WHERE id = ?
+        """,
+            (voice_name, customer_id),
+        )
+
+    return jsonify(
+        {"message": "Voice name updated successfully", "voice_name": voice_name}
+    )
+
+
+# DELETE CUSTOMER
+@app.route("/api/customers/<int:customer_id>", methods=["DELETE"])
+def delete_customer(customer_id):
+    with get_db() as conn:
+
+        customer = conn.execute(
+            """
+            SELECT * FROM customers
+            WHERE id = ?
         """,
             (customer_id,),
         ).fetchone()
 
-        if has_transactions or customer["balance"] != 0:
+        if customer is None:
+            return jsonify({"error": "Customer not found"}), 404
+
+        history = conn.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM transactions
+            WHERE customer_id = ?
+        """,
+            (customer_id,),
+        ).fetchone()["total"]
+
+        if history > 0 or customer["balance"] != 0:
             return (
                 jsonify(
                     {
-                        "error": (
-                            "This customer has transaction history or "
-                            "outstanding balance. Deletion is blocked "
-                            "to protect financial records."
-                        )
+                        "error": "Cannot delete customer with transaction history or outstanding balance"
                     }
                 ),
-                409,
+                400,
             )
 
         conn.execute(
             """
-            DELETE FROM customers WHERE id = ?
+            DELETE FROM customers
+            WHERE id = ?
         """,
             (customer_id,),
         )
@@ -162,8 +211,12 @@ def delete_customer(customer_id):
     return jsonify({"message": "Customer deleted successfully"})
 
 
+# ---------------- TRANSACTIONS ----------------
+
+
 def record_transaction(data, transaction_type):
     data = data or {}
+
     name = str(data.get("name", "")).strip()
 
     try:
@@ -175,6 +228,7 @@ def record_transaction(data, transaction_type):
         return jsonify({"error": "Enter a valid name and amount"}), 400
 
     with get_db() as conn:
+
         customer = conn.execute(
             """
             SELECT * FROM customers
@@ -234,6 +288,9 @@ def add_repayment():
     return record_transaction(request.get_json(silent=True), "repayment")
 
 
+# ---------------- TRANSACTION HISTORY ----------------
+
+
 @app.route("/api/transactions")
 def get_transactions():
     with get_db() as conn:
@@ -248,8 +305,9 @@ def get_transactions():
     return jsonify([dict(row) for row in rows])
 
 
-init_db()
+# ---------------- START APPLICATION ----------------
 
+init_db()
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=3000, debug=False)

@@ -1,4 +1,3 @@
-
 // ============================================
 // BOLODUKAAN - MAIN JAVASCRIPT
 // Voice-first business management for India
@@ -359,39 +358,56 @@ function speak(text) {
 // ============================================
 
 function parseCommand(text, customers) {
-    const normalized = text
+    const normalized = String(text || "")
         .toLowerCase()
         .replace(/[₹,]/g, " ")
         .replace(/\s+/g, " ")
         .trim();
 
+    // Alternative Hindi spellings that Chrome may recognize for Amesh.
+    const extraAliases = {
+        "amesh": ["अमेश", "अमीश", "अमिश", "अमिष"]
+    };
+
     const customer = [...customers]
         .sort((a, b) => {
-            const aLength = Math.max(
-                (a.name || "").length,
-                (a.voice_name || "").length
-            );
-            const bLength = Math.max(
-                (b.name || "").length,
-                (b.voice_name || "").length
-            );
+            const aNames = [
+                a.name || "",
+                a.voice_name || "",
+                ...(extraAliases[(a.name || "").toLowerCase()] || [])
+            ];
+
+            const bNames = [
+                b.name || "",
+                b.voice_name || "",
+                ...(extraAliases[(b.name || "").toLowerCase()] || [])
+            ];
+
+            const aLength = Math.max(...aNames.map(n => n.length), 0);
+            const bLength = Math.max(...bNames.map(n => n.length), 0);
+
             return bLength - aLength;
         })
         .find(c => {
             const names = [
                 c.name,
-                c.voice_name
-            ].filter(Boolean);
+                c.voice_name,
+                ...(extraAliases[(c.name || "").toLowerCase()] || [])
+            ]
+                .filter(Boolean)
+                .map(name => name.toLowerCase().trim());
 
-            return names.some(name =>
-                normalized.includes(name.toLowerCase())
-            );
+            return names.some(name => normalized.includes(name));
         });
 
     if (!customer) {
-        return { action: "unknown" };
+        return {
+            action: "unknown",
+            recognizedText: text
+        };
     }
 
+    // Extract English or Hindi numbers.
     const amountMatch = normalized.match(
         /[0-9०-९]+(?:\.[0-9०-९]+)?/
     );
@@ -408,13 +424,13 @@ function parseCommand(text, customers) {
     }
 
     const balanceWords =
-        /kitna|kitne|baaki|balance|pending|owed|कितना|कितने|बाकी|बकाया|कुल उधार/i;
+        /kitna|kitne|baaki|balance|pending|owed|कितना|कितने|बाकी|बकाया|कुल उधार|कितना बाकी/i;
 
     const repaymentWords =
-        /wapas|jama|mila|mile|diye|received|repayment|paid|returned|लौट|जमा|वापस|मिले|दिए|चुका/i;
+        /wapas|jama|mila|mile|diye|received|repayment|paid|returned|लौट|जमा|वापस|मिले|दिए|चुका|करें|करे|किया|किए|कर दिया|कर दिए|वापस करें|वापस किया|वापस कर दिए|दे दिए|दे दिया/i;
 
     const creditWords =
-        /udhaar|udhar|उधार|क्रेडिट|credit|diya|liye|add|borrowed|दो|दिया/i;
+        /udhaar|udhar|उधार|क्रेडिट|credit|diya|liye|add|borrowed|दो|दिया|देना है/i;
 
     if (balanceWords.test(normalized)) {
         return {
@@ -439,7 +455,12 @@ function parseCommand(text, customers) {
         };
     }
 
-    return { action: "unknown" };
+    return {
+        action: "unknown",
+        name: customer.name,
+        amount,
+        recognizedText: text
+    };
 }
 
 // ============================================
@@ -560,7 +581,6 @@ function startVoice() {
         processCommand(text);
     };
 
-    // UPDATED ERROR HANDLER
     recognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
 
