@@ -143,10 +143,8 @@ The application uses the browser's Web Speech API for speech recognition and spe
   <strong>See BoloDukaan in action.</strong>
 </p>
 
-<!-- Add your YouTube demo link here after uploading the video -->
-
 <p align="center">
-  <a href="YOUR_YOUTUBE_DEMO_URL">
+  <a href="https://youtu.be/BckX0bg3EIc">
     ▶️ Watch the BoloDukaan Demo
   </a>
 </p>
@@ -333,7 +331,7 @@ BoloDukaan exposes REST API endpoints for customer and transaction management.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Check application health |
+| GET | `/api/health` | Check application health |
 
 ---
 
