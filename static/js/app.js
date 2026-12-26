@@ -367,6 +367,12 @@ async function processCommand(text) {
 
         const command = window.BoloCommandParser.parseCommand(text, customers);
 
+        if (command.action === "ambiguous") {
+            toast("I matched more than one customer. Please say the full customer name.");
+            speak("I found more than one customer. Please say the full name.");
+            return;
+        }
+
         if (command.action === "unknown") {
             toast("Sorry, I couldn't understand that command.");
             speak("Sorry, please repeat your command.");
