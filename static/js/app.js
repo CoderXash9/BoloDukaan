@@ -143,7 +143,8 @@ function renderCustomers(customers) {
 
                 <button
                     class="delete-customer-btn"
-                    onclick="deleteCustomer(${customer.id}, '${escapeHTML(customer.name).replace(/'/g, '&#39;')}')"
+                    data-customer-id="${Number(customer.id)}"
+                    data-customer-name="${escapeHTML(customer.name)}"
                     title="Delete customer"
                 >
                     Delete
@@ -151,6 +152,16 @@ function renderCustomers(customers) {
             </div>
         </div>
     `).join("");
+
+    // Keep customer-provided text out of inline JavaScript handlers.
+    list.querySelectorAll(".delete-customer-btn").forEach(button => {
+        button.addEventListener("click", () => {
+            deleteCustomer(
+                Number(button.dataset.customerId),
+                button.dataset.customerName || ""
+            );
+        });
+    });
 }
 
 async function deleteCustomer(id, name) {
