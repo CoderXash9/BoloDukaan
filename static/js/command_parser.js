@@ -6,7 +6,10 @@
     "use strict";
 
     function escapeRegExp(value) {
-        return value.replace(/[|\\{}()[\]^$+*?.-]/g, "\\$&");
+        const specialCharacters = "\\\\^$.*+?()[]{}|";
+        return Array.from(value, character =>
+            specialCharacters.includes(character) ? "\\\\" + character : character
+        ).join("");
     }
 
     function containsWholeName(text, name) {
