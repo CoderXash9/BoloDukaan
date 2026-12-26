@@ -355,10 +355,18 @@ BoloDukaan/
 │   │   └── style.css
 │   │
 │   └── js/
-│       └── app.js
+│       ├── app.js
+│       └── command_parser.js
 │
-└── templates/
-    └── index.html
+├── templates/
+│   └── index.html
+│
+├── tests/
+│   ├── test_app.py
+│   └── command_parser.test.js
+│
+├── requirements-dev.txt
+└── .github/workflows/tests.yml
 ```
 
 *The SQLite database is generated and maintained locally. It is intentionally excluded from Git tracking.*
@@ -374,6 +382,24 @@ BoloDukaan/
 - The current MVP is intended for demonstration and evaluation. Production deployment should include authentication, authorization, secure data handling, backups, and additional validation.
 
 ---
+
+## 🧪 Automated Tests
+
+Install the development dependencies and run the backend and voice parser suites:
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+node --test tests/command_parser.test.js
+```
+
+The Flask API tests cover customer validation, credit/repayment balance changes, excess repayment protection, invalid amounts, transaction history and deletion rules. The Node.js tests exercise Hindi/English intent parsing, Hindi digits, comma-formatted currency, ambiguous customer names and conflicting commands.
+
+GitHub Actions runs both suites on pushes and pull requests.
+
+## 🏆 Hackathon
+
+**Scaler × WhisperFlow Voice-First AI Hackathon (2026):** Cleared Round 1 and advanced to Round 2.
 
 ## 🗺️ Roadmap
 

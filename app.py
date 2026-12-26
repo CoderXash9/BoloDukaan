@@ -1,6 +1,8 @@
 from flask import Flask, render_template, request, jsonify
 import sqlite3
 import os
+import math
+from contextlib import contextmanager
 
 app = Flask(__name__)
 
@@ -10,14 +12,24 @@ DB_PATH = os.path.join("data", "bolodukaan.db")
 # ---------------- DATABASE ----------------
 
 
+@contextmanager
 def get_db():
-    os.makedirs("data", exist_ok=True)
+    database_dir = os.path.dirname(DB_PATH)
+    if database_dir:
+        os.makedirs(database_dir, exist_ok=True)
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
 
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def init_db():
@@ -218,48 +230,69 @@ def record_transaction(data, transaction_type):
     data = data or {}
 
     name = str(data.get("name", "")).strip()
+    raw_amount = data.get("amount", 0)
+
+    if isinstance(raw_amount, bool):
+        return jsonify({"error": "Invalid amount"}), 400
 
     try:
-        amount = float(data.get("amount", 0))
+        amount = float(raw_amount)
     except (ValueError, TypeError):
         return jsonify({"error": "Invalid amount"}), 400
 
-    if not name or not 0 < amount <= 10000000:
+    if (
+        transaction_type not in {"udhaar", "repayment"}
+        or not name
+        or not math.isfinite(amount)
+        or not 0 < amount <= 10000000
+    ):
         return jsonify({"error": "Enter a valid name and amount"}), 400
 
     with get_db() as conn:
-
         customer = conn.execute(
             """
-            SELECT * FROM customers
+            SELECT id, name, balance FROM customers
             WHERE name = ? COLLATE NOCASE
-        """,
+            """,
             (name,),
         ).fetchone()
 
         if customer is None:
             return jsonify({"error": "Customer not found"}), 404
 
-        if transaction_type == "repayment" and amount > customer["balance"]:
-            return jsonify({"error": "Repayment exceeds outstanding balance"}), 400
-
-        change = amount if transaction_type == "udhaar" else -amount
-
-        conn.execute(
-            """
-            UPDATE customers
-            SET balance = balance + ?
-            WHERE id = ?
-        """,
-            (change, customer["id"]),
-        )
+        if transaction_type == "repayment":
+            # Put the balance check in the UPDATE predicate. This makes the
+            # check-and-decrement one atomic database operation and prevents
+            # concurrent repayments from taking the balance below zero.
+            cursor = conn.execute(
+                """
+                UPDATE customers
+                SET balance = balance - ?
+                WHERE id = ? AND balance >= ?
+                """,
+                (amount, customer["id"], amount),
+            )
+            if cursor.rowcount != 1:
+                return (
+                    jsonify({"error": "Repayment exceeds outstanding balance"}),
+                    400,
+                )
+        else:
+            conn.execute(
+                """
+                UPDATE customers
+                SET balance = balance + ?
+                WHERE id = ?
+                """,
+                (amount, customer["id"]),
+            )
 
         conn.execute(
             """
             INSERT INTO transactions
             (customer_id, type, amount, note)
             VALUES (?, ?, ?, ?)
-        """,
+            """,
             (
                 customer["id"],
                 transaction_type,
@@ -271,12 +304,11 @@ def record_transaction(data, transaction_type):
     return jsonify(
         {
             "message": "Transaction recorded successfully",
-            "customer": name,
+            "customer": customer["name"],
             "amount": amount,
             "type": transaction_type,
         }
     )
-
 
 @app.route("/api/udhaar", methods=["POST"])
 def add_udhaar():
