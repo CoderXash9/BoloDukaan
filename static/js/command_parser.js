@@ -6,9 +6,10 @@
     "use strict";
 
     function escapeRegExp(value) {
-        const specialCharacters = "\\\\^$.*+?()[]{}|";
+        const slash = String.fromCharCode(92);
+        const specialCharacters = slash + "^$.*+?()[]{}|";
         return Array.from(value, character =>
-            specialCharacters.includes(character) ? "\\\\" + character : character
+            specialCharacters.includes(character) ? slash + character : character
         ).join("");
     }
 
