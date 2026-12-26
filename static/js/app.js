@@ -353,115 +353,7 @@ function speak(text) {
     window.speechSynthesis.speak(utterance);
 }
 
-// ============================================
-// 8. DYNAMIC VOICE COMMAND PARSER
-// ============================================
-
-function parseCommand(text, customers) {
-    const normalized = String(text || "")
-        .toLowerCase()
-        .replace(/[₹,]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-
-    // Alternative Hindi spellings that Chrome may recognize for Amesh.
-    const extraAliases = {
-        "amesh": ["अमेश", "अमीश", "अमिश", "अमिष"]
-    };
-
-    const customer = [...customers]
-        .sort((a, b) => {
-            const aNames = [
-                a.name || "",
-                a.voice_name || "",
-                ...(extraAliases[(a.name || "").toLowerCase()] || [])
-            ];
-
-            const bNames = [
-                b.name || "",
-                b.voice_name || "",
-                ...(extraAliases[(b.name || "").toLowerCase()] || [])
-            ];
-
-            const aLength = Math.max(...aNames.map(n => n.length), 0);
-            const bLength = Math.max(...bNames.map(n => n.length), 0);
-
-            return bLength - aLength;
-        })
-        .find(c => {
-            const names = [
-                c.name,
-                c.voice_name,
-                ...(extraAliases[(c.name || "").toLowerCase()] || [])
-            ]
-                .filter(Boolean)
-                .map(name => name.toLowerCase().trim());
-
-            return names.some(name => normalized.includes(name));
-        });
-
-    if (!customer) {
-        return {
-            action: "unknown",
-            recognizedText: text
-        };
-    }
-
-    // Extract English or Hindi numbers.
-    const amountMatch = normalized.match(
-        /[0-9०-९]+(?:\.[0-9०-९]+)?/
-    );
-
-    let amount = null;
-
-    if (amountMatch) {
-        const englishDigits = amountMatch[0].replace(
-            /[०-९]/g,
-            digit => "०१२३४५६७८९".indexOf(digit)
-        );
-
-        amount = Number(englishDigits);
-    }
-
-    const balanceWords =
-        /kitna|kitne|baaki|balance|pending|owed|कितना|कितने|बाकी|बकाया|कुल उधार|कितना बाकी/i;
-
-    const repaymentWords =
-        /wapas|jama|mila|mile|diye|received|repayment|paid|returned|लौट|जमा|वापस|मिले|दिए|चुका|करें|करे|किया|किए|कर दिया|कर दिए|वापस करें|वापस किया|वापस कर दिए|दे दिए|दे दिया/i;
-
-    const creditWords =
-        /udhaar|udhar|उधार|क्रेडिट|credit|diya|liye|add|borrowed|दो|दिया|देना है/i;
-
-    if (balanceWords.test(normalized)) {
-        return {
-            action: "balance",
-            name: customer.name
-        };
-    }
-
-    if (repaymentWords.test(normalized) && amount > 0) {
-        return {
-            action: "repayment",
-            name: customer.name,
-            amount
-        };
-    }
-
-    if (creditWords.test(normalized) && amount > 0) {
-        return {
-            action: "udhaar",
-            name: customer.name,
-            amount
-        };
-    }
-
-    return {
-        action: "unknown",
-        name: customer.name,
-        amount,
-        recognizedText: text
-    };
-}
+// Command parsing is isolated in command_parser.js so it can be tested without a browser.
 
 // ============================================
 // 9. PROCESS VOICE COMMAND
@@ -473,7 +365,7 @@ async function processCommand(text) {
     try {
         const customers = await api("/customers");
 
-        const command = parseCommand(text, customers);
+        const command = window.BoloCommandParser.parseCommand(text, customers);
 
         if (command.action === "unknown") {
             toast("Sorry, I couldn't understand that command.");
