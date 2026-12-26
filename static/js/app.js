@@ -522,5 +522,15 @@ function useExample(text) {
 document.addEventListener("DOMContentLoaded", () => {
     console.log("BoloDukaan initialized successfully!");
 
+    const dateElement = $("currentDate");
+    if (dateElement) {
+        dateElement.textContent = new Intl.DateTimeFormat("en-IN", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        }).format(new Date()).toUpperCase();
+    }
+
     loadDashboard();
 });
