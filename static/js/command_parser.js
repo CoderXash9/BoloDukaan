@@ -75,7 +75,7 @@
         const hasRepaymentIntent = repaymentWords.test(normalized);
         const hasCreditIntent = creditWords.test(normalized);
 
-        if (hasBalanceIntent && !hasRepaymentIntent && !hasCreditIntent) {
+        if (hasBalanceIntent && !hasRepaymentIntent) {
             return { action: "balance", name: customer.name };
         }
 
